@@ -1,43 +1,41 @@
-# Erqos EQSP32CE – Zephyr RTOS Industrial IoT Gateway
+# Erqos EQSP32CE – Zephyr RTOS IIoT Gateway
 
 <p align="center">
-  <img src="docs/DIN-BILLEDFIL.png" alt="Erqos EQSP32CE Industrial IoT PLC" width="550">
+  <img src="docs/eqsp32ce" alt="Erqos EQSP32CE PLC" width="550">
 </p>
 
-Industrial IoT firmware developed for the **Erqos EQSP32CE** PLC running **Zephyr RTOS**. The system collects field data via **Modbus RTU** over RS-485 and securely transmits telemetry to a cloud IoT platform using **MQTT (Sparkplug B v1.0)** over **Ethernet with TLS**.
+Firmware for the **Erqos EQSP32CE** controller built on **Zephyr RTOS**. Reads field registers via **Modbus RTU** (RS-485) and sends **Sparkplug B v1.0** telemetry over **MQTT with TLS** on wired Ethernet.
 
-## System Requirements & Architecture
+## Core Architecture
 
-This implementation addresses the core operational and security requirements for reliable industrial communication:
+* **Controller & OS:** **Erqos EQSP32CE** industrial PLC running **Zephyr RTOS**.
+* **Networking & Clock:** Onboard W5500 Ethernet with static IPv4 and **SNTP** time sync for accurate Sparkplug B timestamps.
+* **Security:** **Mbed TLS** (ECDHE, ECDSA/RSA, AES-128-GCM-SHA256) with X.509 certificate verification.
+* **Field Polling:** Dedicated RTOS thread reading Modbus holding registers over RS-485 (9600 baud, 8N1) every **10 seconds**, using CRC-16 checks and `k_msgq` queues.
+* **Sparkplug B v1.0:** Builds `NBIRTH`, `NDATA`, and `NDEATH` payloads and decodes `NCMD` Rebirth messages.
+* **Resilience:** Hardware watchdog (`CONFIG_WATCHDOG`), reboot handling (`CONFIG_REBOOT`), and reconnect logic aligned with **IEC 62443** and **CRA** practices.
 
-* **Hardware & RTOS:** Built for the **Erqos EQSP32CE** ESP32-based industrial controller running **Zephyr RTOS**.
-* **Wired Ethernet & Time Sync:** Uses the onboard W5500 Ethernet controller with static IPv4 configuration and **SNTP** clock synchronization for accurate Sparkplug B timestamps.
-* **TLS Encrypted Transport:** Configured with **Mbed TLS** (ECDHE, ECDSA/RSA, AES-128-GCM-SHA256) and X.509 certificate validation for encrypted MQTT communication.
-* **Modbus RTU Data Acquisition:** Independent RTOS thread polling Modbus slave holding registers over RS-485 (9600 baud, 8N1) every **10 seconds** with CRC-16 verification and thread-safe message queues (`k_msgq`).
-* **Sparkplug B v1.0 Payload Encoding:** Encodes `NBIRTH`, `NDATA`, and `NDEATH` (Last Will) messages and handles `NCMD` Rebirth commands.
-* **Reliability & Recovery:** Watchdog timer (`CONFIG_WATCHDOG`), reboot support (`CONFIG_REBOOT`), and automatic network/MQTT reconnection handling designed with **IEC 62443** and **EU Cyber Resilience Act (CRA)** principles in mind.
-
-## Project Structure
+## Repository Layout
 
 ```text
 ├── CMakeLists.txt
-├── prj.conf                   # Zephyr Kconfig (W5500 Ethernet, Mbed TLS, SNTP, MQTT, Modbus, Watchdog)
+├── prj.conf
 ├── README.md
 ├── docs/
-│   └── DIN-BILLEDFIL.png      # Erqos EQSP32CE hardware overview
+│   └── eqsp32ce
 └── src/
-    ├── main.c                 # Application entry point
-    ├── modbus.c               # RS-485 UART setup, CRC-16, and 10s polling thread
+    ├── main.c
+    ├── modbus.c
     ├── modbus.h
-    ├── network.c              # W5500 Ethernet initialization, IPv4, and SNTP sync
+    ├── network.c
     ├── network.h
-    ├── sparkplug_encoder.h    # Sparkplug B v1.0 payload encoder/decoder interface
-    └── mqtt_credentials.h     # Broker authentication template
+    ├── sparkplug_encoder.h
+    └── mqtt_credentials.h
 ```
 
-## Getting Started
+## Quick Start
 
-1. **Configure Credentials:** Open `src/mqtt_credentials.h` and enter your cloud MQTT broker username and password (ensure real credentials are excluded from version control).
-2. **Network Settings:** Update the static IPv4 address (`192.168.137.2/24`) and gateway (`192.168.137.1`) in `src/network.c` to match your network environment.
-3. **Modbus Slave:** Connect your RS-485 Modbus RTU slave (configured to **Slave ID 1**, **9600 baud**, **8N1**) to the EQSP32CE serial terminals (`TxD 485A` / `RxD 485B`).
-4. **Build & Flash:** Compile and flash the firmware using the Zephyr `west` build system targeting the EQSP32CE board.
+1. **Credentials:** Add your MQTT broker login in `src/mqtt_credentials.h` (keep real secrets out of Git).
+2. **IPv4 Config:** Adjust the static IP (`192.168.137.2/24`) and gateway (`192.168.137.1`) in `src/network.c` as needed.
+3. **RS-485 Wiring:** Wire your Modbus slave (**ID 1**, **9600 baud**, **8N1**) to `TxD 485A` and `RxD 485B`.
+4. **Build:** Compile and flash using Zephyr's `west` tool for your EQSP32CE target.
